@@ -1542,7 +1542,7 @@ async function processBook(bookId) {
     const data = await resp.json();
     hideLoading();
     if (resp.ok) {
-      showToast(`处理完成！共 ${data.chunk_count} 个文档块`, 'success');
+      showToast(`处理完成！共 ${data.doc_count} 个文档块`, 'success');
       loadTextbooks();
     } else {
       showToast('处理失败: ' + (data.detail || ''), 'error');

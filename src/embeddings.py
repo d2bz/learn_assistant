@@ -212,6 +212,11 @@ def _get_embeddings():
     )
 
 
+def get_embedding_function():
+    """获取 DashScope Embeddings 实例（公开接口）"""
+    return _get_embeddings()
+
+
 def ingest_textbook(
     chunks: List[dict],
     book_id: str,

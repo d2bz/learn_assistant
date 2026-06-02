@@ -3,9 +3,11 @@ RAG Graph 模块 - 检索增强生成图（LangGraph 版本）
 使用图编排替换链式编排，提供完整的执行过程追踪
 """
 
+import datetime
 import json
 import logging
 import re
+import sys
 import time
 from typing import Annotated, Any, TypedDict
 
@@ -20,8 +22,8 @@ from langgraph.graph import END, START, StateGraph
 import config
 import vector_store
 
-logging.basicConfig(level=config.LOG_LEVEL, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
+
 
 _rag_graph: Any = None
 
@@ -137,12 +139,19 @@ def _format_docs(docs: list[Document]) -> str:
 
 def retrieve_node(state: GraphState) -> dict:
     """检索节点：从向量数据库检索相关文档"""
+    import sys, datetime
+    ts = datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
+    with open("debug_log.txt", "a", encoding="utf-8") as f:
+        f.write(f"[{ts}] retrieve_node 被调用: question={state['question'][:50]}\n")
+    sys.stdout.write(f"[{ts}] retrieve_node 调用\n")
+    sys.stdout.flush()
     start = time.time()
     question = state["question"]
     book_id = state.get("book_id") or None
 
     if book_id:
         results = vector_store.similarity_search_by_book(question, book_id=book_id, top_k=config.TOP_K)
+        context = _format_docs([type('obj', (object,), {"page_content": d["content"], "metadata": d["metadata"]})() for d in results])
     else:
         raw_results = vector_store.similarity_search_with_score(question, top_k=config.TOP_K)
         results = [
@@ -153,9 +162,23 @@ def retrieve_node(state: GraphState) -> dict:
             }
             for doc, score in raw_results
         ]
+        context = _format_docs([doc for doc, _ in raw_results])
 
-    context = _format_docs([type('obj', (object,), {"page_content": d["content"], "metadata": d["metadata"]})() for d in results])
     duration_ms = int((time.time() - start) * 1000)
+
+    print(f"\n[retrieve_node] ========== 检索结果摘要 ==========")
+    print(f"  问题: {question}")
+    print(f"  范围: {'全部教材' if not book_id else f'book_id={book_id}'}")
+    print(f"  命中父块数: {len(results)}")
+    print(f"  耗时: {duration_ms}ms")
+    for i, r in enumerate(results, 1):
+        source = r["metadata"].get("source", "未知")
+        book_id_meta = r["metadata"].get("book_id", "未知")
+        preview = r["content"][:150].replace("\n", " ")
+        print(f"  --- 父块 {i}/{len(results)} ---")
+        print(f"    source={source}, book_id={book_id_meta}, score={r.get('score', 'N/A')}")
+        print(f"    内容预览: {preview}...")
+    print(f"[retrieve_node] ======================================\n")
 
     trace_entry = {
         "node": "retrieve",
@@ -164,7 +187,7 @@ def retrieve_node(state: GraphState) -> dict:
         "duration_ms": duration_ms,
         "detail": f"检索到 {len(results)} 个相关文档块",
         "inputs": {"question": question, "book_id": book_id or "全部"},
-        "outputs": {"doc_count": len(results), "top_scores": [round(d["score"], 3) for d in results[:3]]},
+        "outputs": {"doc_count": len(results), "top_scores": [round(d.get("score", 0), 3) for d in results[:3]]},
     }
 
     return {
@@ -257,6 +280,13 @@ def answer_question(question: str, book_id: str | None = None) -> dict:
     使用 LangGraph 回答用户问题
     返回结果包含完整的执行 trace
     """
+    import sys, datetime
+    ts = datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
+    with open("debug_log.txt", "a", encoding="utf-8") as f:
+        f.write(f"[{ts}] answer_question 调用: question={question[:50]}, book_id={book_id}\n")
+    sys.stdout.write(f"[{ts}] answer_question 调用\n")
+    sys.stdout.flush()
+
     if not question or not question.strip():
         return {
             "answer": "请输入有效的问题。",

@@ -40,6 +40,31 @@ TOP_K = 5
 SIMILARITY_THRESHOLD = 0.3
 
 # ============================
+# 父子块分割策略配置（语义感知版本）
+# ============================
+# 父块 token 上限，用于 LLM 生成，严格按语义边界切
+# 1000 token 是硬上限，不是目标：宁小不凑、宁超不硬断
+MAX_PARENT_TOKENS = 1000
+
+# 父块字符数上限（兼容旧参数，内部用 MAX_PARENT_TOKENS）
+MAX_PARENT_CHARS = 1500
+
+# 子块 token 上限，用于向量检索，由完整句子组合
+MAX_CHILD_TOKENS = 200
+
+# 子块字符数上限（兼容旧参数）
+CHUNK_SIZE = 300
+
+# 子块重叠（已废弃，语义切分自带句子级重叠）
+CHUNK_OVERLAP = 0
+
+# Chroma 子块专用 collection 名称
+CHROMA_CHILDREN_COLLECTION = "knowledge_base_children"
+
+# LocalFileStore docstore 持久化目录
+DOCSTORE_DIR = "data/docstore"
+
+# ============================
 # 应用配置
 # ============================
 # 日志级别：DEBUG / INFO / WARNING / ERROR

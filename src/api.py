@@ -8,6 +8,7 @@ FastAPI 服务层 - 教材学习助手
     uvicorn src.api:app --reload --port 8000
 """
 
+import datetime
 import logging
 import os
 import sys
@@ -65,17 +66,28 @@ _kb_error: Optional[str] = None
 @asynccontextmanager
 async def lifespan(app: Any):
     global _kb_ready, _kb_error
-    logger.info("应用启动中...")
+    import sys
+    sys.stdout.write("[启动] 应用启动中...\n")
+    sys.stdout.flush()
+    with open("debug_log.txt", "w", encoding="utf-8") as f:
+        f.write(f"[启动] 服务重启 {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
 
     import vector_store
 
     try:
-        vector_store.get_vector_store()
+        count = vector_store.get_collection_count()
+        if count == 0:
+            raise RuntimeError("向量库为空，请先上传并处理教材。")
         import rag_graph
         rag_graph.get_rag_graph()
-        count = vector_store.get_collection_count()
         _kb_ready = True
         logger.info(f"知识库加载成功，共 {count} 个文档块")
+
+        docstore_has_data = vector_store._check_docstore_dir()
+        if docstore_has_data:
+            print(f"[启动] ★ 检索策略: 父子块策略 (docstore 已就绪, collection={config.CHROMA_CHILDREN_COLLECTION})")
+        else:
+            print(f"[启动] ! 检索策略: 传统检索 (docstore 为空，将回退到 collection=knowledge_base)")
     except Exception as e:
         _kb_ready = False
         _kb_error = str(e)
@@ -152,6 +164,7 @@ if Path("web").exists():
     app.mount("/web", StaticFiles(directory="web"), name="web")
 
 
+
 # ============================
 # 路由
 # ============================
@@ -159,6 +172,23 @@ if Path("web").exists():
 @app.get("/", response_class=FileResponse)
 async def serve_index():
     return FileResponse("web/index.html", media_type="text/html")
+
+
+@app.get("/api/test")
+async def test_endpoint():
+    """极简测试端点，用于验证请求是否到达 Python"""
+    import sys, datetime
+    ts = datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
+    line = f"[{ts}] /api/test 被调用\n"
+    sys.stdout.write(line)
+    sys.stdout.flush()
+    try:
+        with open("debug_log.txt", "a", encoding="utf-8") as f:
+            f.write(line)
+    except Exception as e:
+        sys.stdout.write(f"[{ts}] 文件写入失败: {e}\n")
+        sys.stdout.flush()
+    return {"ok": True, "ts": ts, "cwd": os.getcwd()}
 
 
 @app.get("/api/health")
@@ -202,7 +232,9 @@ def _reload_kb():
     vector_store._vector_store = None
     rag_graph._rag_graph = None
     try:
-        vector_store.get_vector_store()
+        count = vector_store.get_collection_count()
+        if count == 0:
+            raise RuntimeError("向量库为空，请先上传并处理教材。")
         _kb_ready = True
         _kb_error = None
         return True
@@ -214,6 +246,19 @@ def _reload_kb():
 
 @app.post("/api/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
+    import sys as _sys
+    import datetime as _dt
+    _ts = _dt.datetime.now().strftime("%H:%M:%S.%f")[:-3]
+    try:
+        _line = f"[{_ts}] ==== /api/chat 入口 ====\n"
+        _sys.stdout.write(_line)
+        _sys.stdout.flush()
+        with open("debug_log.txt", "a", encoding="utf-8") as _f:
+            _f.write(_line)
+    except Exception as e:
+        _sys.stdout.write(f"[{_ts}] 调试代码异常: {e}\n")
+        _sys.stdout.flush()
+
     if not request.question.strip():
         raise HTTPException(status_code=400, detail="问题不能为空")
 
@@ -259,6 +304,13 @@ async def chat(request: ChatRequest):
 
     except Exception as e:
         logger.exception("问答处理出错")
+        _sys.stdout.write(f"[{_ts}] !!! /api/chat 异常: {e}\n")
+        _sys.stdout.flush()
+        try:
+            with open("debug_log.txt", "a", encoding="utf-8") as _f:
+                _f.write(f"[{_ts}] !!! /api/chat 异常: {e}\n")
+        except:
+            pass
         raise HTTPException(status_code=500, detail=f"生成答案时出错：{str(e)}")
 
 
@@ -329,11 +381,12 @@ async def upload_textbook(file: UploadFile):
 
 @app.post("/api/textbooks/{book_id}/process")
 async def process_textbook(book_id: str):
-    """处理教材：分词 + 向量化入库"""
-    import document_processor
-    import embeddings
+    """处理教材：使用父子块分割策略分词 + 向量化入库"""
+    global _kb_ready, _kb_error
     import textbook_manager
     import vector_store as vs
+    from langchain_core.documents import Document
+    from langchain_text_splitters import RecursiveCharacterTextSplitter
 
     book = textbook_manager.get_textbook(book_id)
     if not book:
@@ -343,39 +396,54 @@ async def process_textbook(book_id: str):
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="教材文件不存在")
 
-    processor = document_processor.DocumentProcessor(
-        strategy="textbook_aware",
-        book_id=book_id,
-        book_title=book["title"],
-        chunk_size=600,
-        chunk_overlap=80,
-    )
-    chunks = processor.process(str(file_path))
+    raw_content = file_path.read_text(encoding="utf-8")
+    content = raw_content.strip()
 
-    chunk_data = [
-        {
-            "content": c.content,
-            "metadata": c.metadata.to_dict(),
+    lines = content.split("\n")
+    if lines and lines[0].strip() and not lines[0].strip().startswith("#"):
+        title_line = lines[0].strip()
+        body = "\n".join(lines[1:]).strip()
+        content = f"{title_line}\n\n{body}"
+
+    doc = Document(
+        page_content=content,
+        metadata={
+            "source": str(file_path.name),
+            "file_path": str(file_path),
+            "book_id": book_id,
+            "book_title": book["title"],
         }
-        for c in chunks
-    ]
+    )
 
-    result = embeddings.ingest_textbook(chunk_data, book_id, force_rebuild=True)
+    import parent_child_retriever
+    result = parent_child_retriever.ingest_documents_with_retriever(
+        [doc],
+        parent_chunk_size=config.MAX_PARENT_CHARS,
+        child_chunk_size=config.CHUNK_SIZE,
+        child_overlap=config.CHUNK_OVERLAP,
+    )
 
     textbook_manager.update_textbook(
         book_id,
         status="processed",
-        chunk_count=len(chunk_data),
+        chunk_count=result.get("doc_count", 0),
         vectorized=True,
     )
 
     vs._vector_store = None
 
+    try:
+        count = vector_store.get_collection_count()
+        if count > 0:
+            _kb_ready = True
+            _kb_error = None
+    except Exception:
+        pass
+
     return {
-        "message": "教材处理完成",
+        "message": "教材处理完成（父子块策略）",
         "book_id": book_id,
-        "chunk_count": len(chunk_data),
-        "vector_count": result.get("vector_count", 0),
+        "doc_count": result.get("doc_count", 0),
     }
 
 
@@ -399,8 +467,8 @@ async def get_textbook(book_id: str):
 @app.delete("/api/textbooks/{book_id}")
 async def delete_textbook(book_id: str):
     """删除教材及其所有相关数据"""
-    import embeddings
     import outline_store
+    import parent_child_retriever
     import textbook_manager
 
     book = textbook_manager.get_textbook(book_id)
@@ -411,7 +479,7 @@ async def delete_textbook(book_id: str):
     if file_path.exists():
         file_path.unlink()
 
-    embeddings.delete_textbook_vectors(book_id)
+    parent_child_retriever.delete_by_book_id(book_id)
     outline_store.delete_outline(book_id)
     textbook_manager.delete_textbook(book_id)
 

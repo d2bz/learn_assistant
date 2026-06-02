@@ -1,0 +1,28 @@
+# ============================
+# 本地知识库智能问答系统 依赖
+# ============================
+
+# LangChain 核心
+langchain>=0.3.0
+langchain-core>=0.3.0
+langchain-text-splitters>=0.3.0
+
+# LangChain 社区组件
+langchain-community>=0.3.0
+
+# 向量数据库
+chromadb>=0.4.0
+
+# FastAPI Web 服务
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-dotenv>=1.0.0
+
+# 文档处理
+python-docx>=1.1.0
+
+# HTTP 客户端
+requests>=2.31.0
+
+# 文件上传
+python-multipart>=0.0.9

@@ -1,0 +1,2280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>教材学习助手</title>
+  <style>
+    :root {
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --primary-light: #eef2ff;
+      --success: #10b981;
+      --success-light: #d1fae5;
+      --warning: #f59e0b;
+      --warning-light: #fef3c7;
+      --error: #ef4444;
+      --error-light: #fee2e2;
+      --bg-page: #f1f5f9;
+      --bg-card: #ffffff;
+      --border: #e2e8f0;
+      --text-main: #1e293b;
+      --text-secondary: #64748b;
+      --text-muted: #94a3b8;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08);
+      --shadow-lg: 0 4px 20px rgba(0,0,0,0.1);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ===== Header ===== */
+    header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      box-shadow: var(--shadow);
+      z-index: 10;
+      flex-shrink: 0;
+    }
+
+    .header-logo {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .header-logo svg { color: var(--primary); }
+
+    .nav-tabs {
+      display: flex;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .nav-tab {
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nav-tab:hover { background: var(--primary-light); color: var(--primary); }
+    .nav-tab.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+    .nav-tab svg { width: 16px; height: 16px; }
+
+    .header-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #d1d5db;
+    }
+    .status-dot.ready { background: var(--success); }
+    .status-dot.loading { background: var(--warning); animation: pulse 1s infinite; }
+    .status-dot.error { background: var(--error); }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    /* ===== Main Layout ===== */
+    .main-container {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ===== Tab Content ===== */
+    .tab-content {
+      flex: 1;
+      display: none;
+      overflow: hidden;
+    }
+    .tab-content.active { display: flex; flex-direction: column; }
+
+    /* ===== Cards ===== */
+    .card {
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title svg { width: 18px; height: 18px; color: var(--primary); }
+    .card-body { padding: 20px; }
+
+    /* ===== Buttons ===== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+    .btn svg { width: 14px; height: 14px; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { background: #a5b4fc; cursor: not-allowed; }
+    .btn-secondary { background: var(--bg-page); color: var(--text-secondary); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--border); color: var(--text-main); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { background: #059669; }
+    .btn-success:disabled { background: #6ee7b7; cursor: not-allowed; }
+    .btn-danger { background: var(--error); color: #fff; }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    /* ===== Badge ===== */
+    .badge {
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-primary { background: var(--primary-light); color: var(--primary); }
+    .badge-success { background: var(--success-light); color: var(--success); }
+    .badge-warning { background: var(--warning-light); color: var(--warning); }
+    .badge-error { background: var(--error-light); color: var(--error); }
+    .badge-gray { background: #f1f5f9; color: var(--text-secondary); }
+
+    /* ===== Scrollbar ===== */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+    /* ==========================================
+       TAB 1: 知识问答
+    ========================================== */
+    #tab-qa { flex-direction: row; }
+
+    .qa-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .qa-toolbar {
+      padding: 12px 20px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .book-select {
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      color: var(--text-main);
+      background: var(--bg-card);
+      outline: none;
+      min-width: 180px;
+    }
+    .book-select:focus { border-color: var(--primary); }
+
+    .qa-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      background: var(--bg-page);
+    }
+
+    .message-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-width: 720px;
+      width: 100%;
+    }
+    .message-row.user { align-self: flex-end; align-items: flex-end; }
+    .message-row.assistant { align-self: flex-start; align-items: flex-start; }
+
+    .message-role { font-size: 12px; color: var(--text-muted); padding: 0 4px; }
+    .message-row.user .message-role { text-align: right; }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      font-size: 14px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-width: 100%;
+    }
+    .bubble.user { background: var(--primary); color: #fff; border-bottom-right-radius: 4px; }
+    .bubble.assistant { background: var(--bg-card); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .bubble.thinking { color: var(--text-muted); font-style: italic; }
+    .bubble.error { background: var(--error-light); border: 1px solid #fecaca; color: var(--error); }
+
+    /* Welcome page */
+    .welcome {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      gap: 16px;
+      padding: 40px;
+      text-align: center;
+    }
+    .welcome-icon {
+      width: 72px; height: 72px;
+      background: linear-gradient(135deg, var(--primary), #8b5cf6);
+      border-radius: 20px;
+      display: flex; align-items: center; justify-content: center;
+      color: white; font-size: 32px;
+    }
+    .welcome h2 { font-size: 22px; font-weight: 600; color: var(--text-main); }
+    .welcome p { color: var(--text-secondary); font-size: 14px; max-width: 480px; line-height: 1.6; }
+
+    /* QA Input area */
+    .qa-input-area {
+      padding: 12px 20px 16px;
+      background: var(--bg-card);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .input-wrapper {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      background: var(--bg-page);
+      border: 2px solid var(--border);
+      border-radius: 24px;
+      padding: 4px 4px 4px 20px;
+      transition: border-color 0.15s;
+    }
+    .input-wrapper:focus-within { border-color: var(--primary); }
+    #questionInput {
+      flex: 1; border: none; outline: none;
+      font-size: 15px; color: var(--text-main);
+      background: transparent; padding: 10px 0;
+      resize: none; line-height: 1.5; max-height: 120px;
+      font-family: inherit;
+    }
+    #questionInput::placeholder { color: var(--text-muted); }
+    #questionInput:disabled { color: var(--text-muted); cursor: not-allowed; }
+    #sendBtn {
+      width: 44px; height: 44px;
+      border-radius: 22px; border: none;
+      background: var(--primary); color: white;
+      cursor: pointer; display: flex;
+      align-items: center; justify-content: center;
+      transition: all 0.15s; flex-shrink: 0;
+    }
+    #sendBtn:hover:not(:disabled) { background: var(--primary-hover); }
+    #sendBtn:disabled { background: #a5b4fc; cursor: not-allowed; }
+
+    /* Sources panel */
+    .sources-panel {
+      width: 300px;
+      flex-shrink: 0;
+      background: var(--bg-card);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sources-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px; font-weight: 600;
+      display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+    }
+    .sources-body {
+      flex: 1; overflow-y: auto; padding: 12px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .source-card {
+      background: var(--bg-page); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 10px 12px;
+      cursor: default;
+    }
+    .source-card:hover { border-color: var(--primary); }
+    .source-card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .source-num {
+      background: var(--primary); color: white;
+      font-size: 10px; font-weight: 700;
+      padding: 2px 6px; border-radius: 4px; flex-shrink: 0;
+    }
+    .source-meta { font-size: 11px; color: var(--text-muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .source-score { font-size: 11px; color: var(--text-muted); }
+    .source-content { font-size: 12px; color: var(--text-secondary); line-height: 1.6;
+      overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+    .sources-empty { text-align: center; color: var(--text-muted); font-size: 13px; padding: 40px 20px; }
+
+    /* Trace panel */
+    .trace-panel { width: 100%; max-width: 720px; margin-top: 4px; align-self: flex-start; }
+    .trace-toggle {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 12px; color: var(--text-muted); cursor: pointer;
+      padding: 2px 6px; border-radius: 4px; border: none;
+      background: transparent; transition: all 0.15s;
+    }
+    .trace-toggle:hover { background: #f1f5f9; color: var(--text-secondary); }
+    .trace-content { display: none; margin-top: 8px; background: #fafafa; border: 1px solid #e5e7eb; border-radius: var(--radius-sm); padding: 12px; }
+    .trace-content.open { display: block; }
+    .trace-steps-list { display: flex; flex-direction: column; gap: 6px; }
+    .trace-step-detail { display: flex; gap: 8px; padding: 6px 8px; background: white; border: 1px solid #f3f4f6; border-radius: 6px; font-size: 12px; }
+    .trace-step-badge { width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+    .trace-step-badge.done { background: #d1fae5; color: #059669; }
+    .trace-step-badge.error { background: #fee2e2; color: #dc2626; }
+    .trace-step-body { flex: 1; min-width: 0; }
+    .trace-step-header { display: flex; align-items: baseline; gap: 6px; margin-bottom: 1px; }
+    .trace-step-title { font-weight: 600; color: var(--text-main); font-size: 12px; }
+    .trace-step-duration { font-size: 11px; color: var(--text-muted); }
+    .trace-step-text { color: var(--text-secondary); font-size: 11px; }
+
+    /* ==========================================
+       TAB 2: 教材库
+    ========================================== */
+    #tab-books { padding: 24px; overflow-y: auto; gap: 20px; }
+
+    .books-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: var(--bg-card);
+    }
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-light);
+    }
+    .upload-zone-icon {
+      width: 48px; height: 48px;
+      background: var(--primary-light);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 12px;
+      color: var(--primary);
+    }
+    .upload-zone h3 { font-size: 15px; font-weight: 600; color: var(--text-main); margin-bottom: 4px; }
+    .upload-zone p { font-size: 13px; color: var(--text-secondary); }
+    .upload-zone input[type="file"] { display: none; }
+
+    .books-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .book-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: all 0.15s;
+    }
+    .book-card:hover { border-color: var(--primary); box-shadow: var(--shadow); }
+    .book-card-body { padding: 16px; }
+    .book-card-title {
+      font-size: 15px; font-weight: 600; color: var(--text-main);
+      margin-bottom: 6px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .book-card-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; }
+    .book-card-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .book-card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .books-empty {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+    }
+    .books-empty svg { width: 64px; height: 64px; color: var(--border); margin-bottom: 16px; }
+    .books-empty h3 { font-size: 16px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; }
+    .books-empty p { font-size: 14px; }
+
+    /* ==========================================
+       TAB 3: 课程大纲
+    ========================================== */
+    #tab-outline { padding: 24px; overflow-y: auto; gap: 20px; }
+
+    .outline-book-selector {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .outline-tree {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .outline-item {
+      border-bottom: 1px solid var(--border);
+    }
+    .outline-item:last-child { border-bottom: none; }
+
+    .outline-chapter {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      cursor: pointer;
+      transition: background 0.15s;
+      background: var(--bg-card);
+    }
+    .outline-chapter:hover { background: var(--bg-page); }
+    .outline-chapter.expanded { background: var(--primary-light); }
+
+    .outline-toggle {
+      width: 20px; height: 20px;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted);
+      transition: transform 0.2s;
+      flex-shrink: 0;
+    }
+    .outline-toggle.expanded { transform: rotate(90deg); }
+
+    .outline-chapter-num {
+      width: 28px; height: 28px;
+      background: var(--primary);
+      color: white;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .outline-chapter-info { flex: 1; min-width: 0; }
+    .outline-chapter-title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+    .outline-chapter-desc { font-size: 12px; color: var(--text-secondary); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .outline-sections {
+      display: none;
+      padding: 0 16px 12px 54px;
+      background: var(--bg-page);
+    }
+    .outline-sections.open { display: block; }
+
+    .outline-section {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .outline-section:hover { background: var(--primary-light); }
+
+    .outline-section-dot {
+      width: 6px; height: 6px;
+      background: var(--primary);
+      border-radius: 50%;
+      margin-top: 6px;
+      flex-shrink: 0;
+    }
+    .outline-section-info { flex: 1; }
+    .outline-section-title { font-size: 13px; color: var(--text-main); }
+    .outline-section-points { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+
+    .outline-content-viewer {
+      margin-top: 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .outline-content-viewer .card-header { background: var(--primary-light); border-bottom: 1px solid var(--border); }
+    .outline-content-viewer .card-body { padding: 24px; font-size: 14px; line-height: 1.8; max-height: 500px; overflow-y: auto; }
+    .outline-content-viewer pre { white-space: pre-wrap; word-break: break-word; font-family: inherit; }
+
+    .outline-empty {
+      text-align: center; padding: 60px 20px; color: var(--text-muted);
+    }
+    .outline-empty svg { width: 64px; height: 64px; color: var(--border); margin-bottom: 16px; }
+
+    /* ==========================================
+       TAB 4: 测试中心
+    ========================================== */
+    #tab-quiz { padding: 24px; overflow-y: auto; gap: 20px; }
+
+    .quiz-start-panel {
+      max-width: 600px;
+      margin: 40px auto;
+      text-align: center;
+      padding: 40px;
+    }
+    .quiz-start-panel svg { width: 64px; height: 64px; color: var(--primary); margin-bottom: 20px; }
+    .quiz-start-panel h2 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+    .quiz-start-panel p { font-size: 14px; color: var(--text-secondary); margin-bottom: 24px; line-height: 1.6; }
+
+    .quiz-config {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-bottom: 24px;
+      text-align: left;
+    }
+    .quiz-config label { font-size: 14px; font-weight: 500; color: var(--text-main); }
+    .quiz-config select, .quiz-config input[type="number"] {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      outline: none;
+      width: 100%;
+    }
+    .quiz-config select:focus, .quiz-config input:focus { border-color: var(--primary); }
+
+    .quiz-questions {
+      max-width: 800px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .quiz-question-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .quiz-question-header {
+      padding: 14px 18px;
+      background: var(--bg-page);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .quiz-q-num {
+      width: 28px; height: 28px;
+      background: var(--primary); color: white;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700;
+    }
+    .quiz-q-text { font-size: 14px; font-weight: 600; color: var(--text-main); flex: 1; }
+    .quiz-q-status { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .quiz-q-status.answered { background: var(--success-light); color: var(--success); }
+    .quiz-q-status.unanswered { background: #f1f5f9; color: var(--text-muted); }
+    .quiz-q-status.correct { background: var(--success); color: white; }
+    .quiz-q-status.wrong { background: var(--error); color: white; }
+
+    .quiz-options {
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .quiz-option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-size: 14px;
+      color: var(--text-main);
+    }
+    .quiz-option:hover { border-color: var(--primary); background: var(--primary-light); }
+    .quiz-option.selected { border-color: var(--primary); background: var(--primary-light); }
+    .quiz-option.correct-option { border-color: var(--success); background: var(--success-light); }
+    .quiz-option.wrong-option { border-color: var(--error); background: var(--error-light); }
+    .quiz-option-label {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 600;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .quiz-option.selected .quiz-option-label { border-color: var(--primary); background: var(--primary); color: white; }
+    .quiz-option.correct-option .quiz-option-label { border-color: var(--success); background: var(--success); color: white; }
+    .quiz-option.wrong-option .quiz-option-label { border-color: var(--error); background: var(--error); color: white; }
+
+    .quiz-explanation {
+      margin: 0 18px 14px;
+      padding: 10px 14px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      color: #92400e;
+      line-height: 1.6;
+    }
+
+    .quiz-result {
+      background: linear-gradient(135deg, var(--primary), #8b5cf6);
+      color: white;
+      border-radius: var(--radius);
+      padding: 32px;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .quiz-score { font-size: 56px; font-weight: 800; line-height: 1; margin-bottom: 8px; }
+    .quiz-score-label { font-size: 16px; opacity: 0.8; }
+    .quiz-score-detail { display: flex; justify-content: center; gap: 32px; margin-top: 16px; font-size: 14px; opacity: 0.9; }
+
+    /* ===== Loading overlay ===== */
+    .loading-overlay {
+      position: fixed; inset: 0;
+      background: rgba(255,255,255,0.9);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .loading-overlay.open { display: flex; }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { font-size: 14px; color: var(--text-secondary); }
+
+    /* ===== Toast ===== */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 300;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .toast {
+      padding: 12px 18px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-lg);
+      font-size: 13px;
+      color: var(--text-main);
+      animation: slideIn 0.2s ease;
+    }
+    .toast.success { border-color: var(--success); background: var(--success-light); color: #065f46; }
+    .toast.error { border-color: var(--error); background: var(--error-light); color: #991b1b; }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+
+    /* ===== Responsive ===== */
+    @media (max-width: 768px) {
+      .sources-panel { display: none; }
+      .nav-tab span { display: none; }
+      .books-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ==========================================
+       TAB 5: 错题本
+    ========================================== */
+    #tab-wrong { padding: 24px; overflow-y: auto; gap: 16px; }
+
+    .wa-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .wa-stats-bar {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .wa-stat-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+    .wa-stat-chip .num {
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .wa-stat-chip .num.warn { color: var(--warning); }
+    .wa-stat-chip .num.danger { color: var(--error); }
+    .wa-stat-chip .num.success { color: var(--success); }
+
+    .wa-group-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .wa-book-group {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .wa-book-header {
+      padding: 14px 18px;
+      background: var(--bg-page);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .wa-book-header:hover { background: var(--primary-light); }
+    .wa-book-header.expanded { background: var(--primary-light); }
+
+    .wa-book-icon {
+      width: 32px; height: 32px;
+      background: var(--primary);
+      color: white;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .wa-book-info { flex: 1; min-width: 0; }
+    .wa-book-title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+    .wa-book-meta { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+    .wa-book-toggle {
+      width: 24px; height: 24px;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted);
+      transition: transform 0.2s;
+      flex-shrink: 0;
+    }
+    .wa-book-toggle.expanded { transform: rotate(90deg); }
+
+    .wa-book-body { display: none; }
+    .wa-book-body.open { display: block; }
+
+    .wa-chapter-group {
+      border-bottom: 1px solid var(--border);
+    }
+    .wa-chapter-group:last-child { border-bottom: none; }
+
+    .wa-chapter-header {
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: background 0.15s;
+      background: var(--bg-card);
+    }
+    .wa-chapter-header:hover { background: #f8fafc; }
+
+    .wa-chapter-dot {
+      width: 8px; height: 8px;
+      background: var(--warning);
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .wa-chapter-dot.all-reviewed { background: var(--success); }
+    .wa-chapter-info { flex: 1; }
+    .wa-chapter-title { font-size: 13px; color: var(--text-main); }
+    .wa-chapter-meta { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+    .wa-chapter-toggle {
+      width: 20px; height: 20px;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted);
+      transition: transform 0.2s;
+      flex-shrink: 0;
+    }
+    .wa-chapter-toggle.expanded { transform: rotate(90deg); }
+
+    .wa-chapter-body { display: none; padding: 0 18px 12px 36px; }
+    .wa-chapter-body.open { display: block; }
+
+    .wa-entry {
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 8px;
+      overflow: hidden;
+    }
+    .wa-entry:last-child { margin-bottom: 0; }
+    .wa-entry.reviewed { border-color: var(--success-light); }
+
+    .wa-entry-header {
+      padding: 10px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .wa-entry.reviewed .wa-entry-header { background: var(--success-light); }
+
+    .wa-entry-status {
+      width: 22px; height: 22px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-top: 1px;
+    }
+    .wa-entry-status.unreviewed { background: var(--error-light); color: var(--error); }
+    .wa-entry-status.reviewed { background: var(--success-light); color: var(--success); }
+
+    .wa-entry-info { flex: 1; }
+    .wa-entry-q { font-size: 13px; color: var(--text-main); line-height: 1.5; }
+    .wa-entry-meta { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+    .wa-entry-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .wa-entry-actions .btn { padding: 4px 8px; }
+
+    .wa-entry-body { display: none; padding: 0 14px 12px; }
+    .wa-entry-body.open { display: block; }
+
+    .wa-entry-answer-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+    .wa-entry-answer-label { font-weight: 600; color: var(--text-secondary); width: 60px; flex-shrink: 0; }
+    .wa-entry-answer-value { color: var(--text-main); }
+    .wa-entry-answer-value.user-wrong { color: var(--error); }
+    .wa-entry-answer-value.correct { color: var(--success); }
+
+    .wa-entry-exp {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 12px;
+      color: #92400e;
+      line-height: 1.6;
+      margin-top: 8px;
+    }
+
+    .wa-empty {
+      text-align: center; padding: 60px 20px; color: var(--text-muted);
+    }
+    .wa-empty svg { width: 64px; height: 64px; color: var(--border); margin-bottom: 16px; }
+    .wa-empty h3 { font-size: 16px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; }
+    .wa-empty p { font-size: 14px; }
+
+    .wa-quiz-add-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      background: var(--warning-light);
+      border: 1px solid #fcd34d;
+      border-radius: var(--radius-sm);
+      color: #92400e;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .wa-quiz-add-btn:hover { background: #fef3c7; }
+    .wa-quiz-add-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .wa-quiz-add-btn svg { width: 14px; height: 14px; }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="header-logo">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+    </svg>
+    教材学习助手
+  </div>
+
+  <nav class="nav-tabs">
+    <button class="nav-tab active" data-tab="qa">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>知识问答</span>
+    </button>
+    <button class="nav-tab" data-tab="books">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span>教材库</span>
+    </button>
+    <button class="nav-tab" data-tab="outline">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      <span>课程大纲</span>
+    </button>
+    <button class="nav-tab" data-tab="quiz">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <span>测试中心</span>
+    </button>
+    <button class="nav-tab" data-tab="wrong">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+      <span>错题本</span>
+    </button>
+  </nav>
+
+  <div class="header-status">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">加载中...</span>
+  </div>
+</header>
+
+<!-- Main Container -->
+<div class="main-container">
+
+  <!-- ===== TAB 1: 知识问答 ===== -->
+  <div class="tab-content active" id="tab-qa">
+    <div class="qa-main">
+      <div class="qa-toolbar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <select class="book-select" id="qaBookSelect">
+          <option value="">全部教材</option>
+        </select>
+      </div>
+      <div class="qa-messages" id="qaMessages">
+        <div class="welcome" id="welcomePanel">
+          <div class="welcome-icon">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+            </svg>
+          </div>
+          <h2>你好，我是教材学习助手</h2>
+          <p>上传教材后，我可以帮你梳理课程大纲、回答学习问题、生成测试题目。请先在「教材库」上传教材。</p>
+        </div>
+      </div>
+      <div class="qa-input-area">
+        <div class="input-wrapper">
+          <textarea id="questionInput" placeholder="输入学习问题，按 Enter 发送..." rows="1"></textarea>
+          <button id="sendBtn" title="发送">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sources sidebar -->
+    <div class="sources-panel">
+      <div class="sources-header">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        参考来源
+        <span class="badge badge-primary" id="sourcesCount">0</span>
+      </div>
+      <div class="sources-body" id="sourcesBody">
+        <div class="sources-empty">暂无参考来源</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TAB 2: 教材库 ===== -->
+  <div class="tab-content" id="tab-books" style="flex-direction: column; overflow-y: auto; padding: 24px;">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          上传教材
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="upload-zone" id="uploadZone">
+          <input type="file" id="fileInput" accept=".txt">
+          <div class="upload-zone-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <h3>点击或拖拽上传教材</h3>
+          <p>支持 .txt 格式文件</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          已上传教材
+          <span class="badge badge-gray" id="booksCount">0</span>
+        </div>
+      </div>
+      <div class="card-body" id="booksBody">
+        <div class="books-empty" id="booksEmpty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <h3>暂无教材</h3>
+          <p>上传一本教材开始学习吧</p>
+        </div>
+        <div class="books-grid" id="booksGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TAB 3: 课程大纲 ===== -->
+  <div class="tab-content" id="tab-outline" style="flex-direction: column; overflow-y: auto; padding: 24px; gap: 16px;">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          课程大纲
+        </div>
+        <div class="outline-book-selector">
+          <select class="book-select" id="outlineBookSelect" style="min-width: 200px;">
+            <option value="">选择教材</option>
+          </select>
+          <button class="btn btn-primary" id="generateOutlineBtn" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            生成大纲
+          </button>
+        </div>
+      </div>
+      <div class="card-body" id="outlineBody">
+        <div class="outline-empty" id="outlineEmpty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          <h3>暂无大纲</h3>
+          <p>上传并处理教材后，点击「生成大纲」开始</p>
+        </div>
+        <div id="outlineContent" style="display: none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TAB 4: 测试中心 ===== -->
+  <div class="tab-content" id="tab-quiz" style="flex-direction: column; overflow-y: auto; padding: 24px; gap: 16px;">
+    <div id="quizPanel">
+      <div class="quiz-start-panel card">
+        <div class="card-body">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:64px;height:64px;color:var(--primary);margin:0 auto 20px">
+            <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          <h2>章节小测</h2>
+          <p>基于已上传的教材内容，生成高质量测试题目，检验学习效果。</p>
+          <div class="quiz-config">
+            <div>
+              <label>选择教材</label>
+              <select id="quizBookSelect">
+                <option value="">选择教材...</option>
+              </select>
+            </div>
+            <div>
+              <label>题目数量</label>
+              <input type="number" id="quizCountInput" value="10" min="5" max="50">
+            </div>
+          </div>
+          <button class="btn btn-primary" id="startQuizBtn" style="width: 100%; justify-content: center; padding: 12px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            开始测试
+          </button>
+        </div>
+      </div>
+      <div id="quizQuestions" style="display: none;"></div>
+    </div>
+  </div>
+
+  <!-- ===== TAB 5: 错题本 ===== -->
+  <div class="tab-content" id="tab-wrong" style="flex-direction: column; overflow-y: auto;">
+    <div id="wrongAnswerPanel">
+      <div style="padding: 20px 24px 0;">
+        <div class="wa-header">
+          <div class="card-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+            错题本
+          </div>
+          <div class="wa-stats-bar" id="waStatsBar">
+            <div class="wa-stat-chip">
+              <span>总题数</span>
+              <span class="num" id="waStatTotal">0</span>
+            </div>
+            <div class="wa-stat-chip">
+              <span>未复习</span>
+              <span class="num warn" id="waStatUnreviewed">0</span>
+            </div>
+            <div class="wa-stat-chip">
+              <span>已掌握</span>
+              <span class="num success" id="waStatReviewed">0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="padding: 16px 24px 24px;" id="waContent">
+        <!-- dynamic content -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Loading overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loadingText">处理中...</div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ============================================================
+// State
+// ============================================================
+let sessionId = null;
+let isThinking = false;
+let currentSources = [];
+let textbooks = [];
+let currentOutline = null;
+let currentOutlineBookId = null;
+let currentQuiz = null;
+let currentQuizAnswers = {};
+let currentQuizResult = null;
+
+// ============================================================
+// Utilities
+// ============================================================
+function setStatus(state, text) {
+  document.getElementById('statusDot').className = 'status-dot ' + state;
+  document.getElementById('statusText').textContent = text;
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function scrollToBottom() {
+  const el = document.getElementById('qaMessages');
+  if (el) el.scrollTop = el.scrollHeight;
+}
+
+function autoResizeTextarea() {
+  const el = document.getElementById('questionInput');
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function showLoading(text) {
+  document.getElementById('loadingText').textContent = text || '处理中...';
+  document.getElementById('loadingOverlay').classList.add('open');
+}
+
+function hideLoading() {
+  document.getElementById('loadingOverlay').classList.remove('open');
+}
+
+function showToast(message, type = 'info') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = 'toast ' + type;
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 4000);
+}
+
+// ============================================================
+// Tab Navigation
+// ============================================================
+document.querySelectorAll('.nav-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    tab.classList.add('active');
+    const tabId = 'tab-' + tab.dataset.tab;
+    document.getElementById(tabId).classList.add('active');
+  });
+});
+
+// ============================================================
+// QA Tab
+// ============================================================
+const qaMessages = document.getElementById('qaMessages');
+const questionInput = document.getElementById('questionInput');
+const sendBtn = document.getElementById('sendBtn');
+const sourcesBody = document.getElementById('sourcesBody');
+const sourcesCount = document.getElementById('sourcesCount');
+const qaBookSelect = document.getElementById('qaBookSelect');
+
+function renderSources(sources) {
+  currentSources = sources || [];
+  sourcesCount.textContent = currentSources.length;
+  if (!currentSources.length) {
+    sourcesBody.innerHTML = '<div class="sources-empty">暂无参考来源</div>';
+    return;
+  }
+  sourcesBody.innerHTML = currentSources.map((s, i) => `
+    <div class="source-card">
+      <div class="source-card-header">
+        <span class="source-num">${i + 1}</span>
+        <span class="source-meta">${escapeHtml(s.chapter || '未知章节')}</span>
+        <span class="source-score">${(s.score || 0).toFixed(2)}</span>
+      </div>
+      <div class="source-content">${escapeHtml(s.content || '')}</div>
+    </div>
+  `).join('');
+}
+
+function renderTrace(trace) {
+  if (!trace || !trace.length) return '';
+  const steps = trace.slice(0, -1).map(n => {
+    const badge = n.status === 'done'
+      ? '<div class="trace-step-badge done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" style="width:10px;height:10px"><polyline points="20 6 9 17 4 12"/></svg></div>'
+      : '<div class="trace-step-badge error"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" style="width:10px;height:10px"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div>';
+    return `
+      <div class="trace-step-detail">
+        ${badge}
+        <div class="trace-step-body">
+          <div class="trace-step-header">
+            <span class="trace-step-title">${escapeHtml(n.title || n.node)}</span>
+            <span class="trace-step-duration">${n.duration_ms > 0 ? n.duration_ms + 'ms' : '-'}</span>
+          </div>
+          <div class="trace-step-text">${escapeHtml(n.detail || '')}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const traceId = 'tp-' + Math.random().toString(36).slice(2, 9);
+  return `
+    <div class="trace-panel">
+      <button class="trace-toggle" onclick="this.nextElementSibling.classList.toggle('open'); this.classList.toggle('open')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        查看执行过程
+      </button>
+      <div class="trace-content" id="${traceId}">
+        <div class="trace-steps-list">${steps}</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderMessage(role, content, sources, trace) {
+  const existingWelcome = document.querySelector('.welcome');
+  if (existingWelcome) existingWelcome.remove();
+
+  const roleLabel = role === 'user' ? '你' : '学习助手';
+  const bubbleClass = role === 'user' ? 'user' : 'assistant';
+
+  const html = `
+    <div class="message-row ${bubbleClass}">
+      <div class="message-role">${roleLabel}</div>
+      <div class="bubble ${bubbleClass}">
+        ${escapeHtml(content)}
+      </div>
+      ${role === 'assistant' && trace ? renderTrace(trace) : ''}
+    </div>
+  `;
+  qaMessages.insertAdjacentHTML('beforeend', html);
+  scrollToBottom();
+}
+
+function renderThinking() {
+  const existing = document.getElementById('thinkingMsg');
+  if (existing) return;
+  const html = `
+    <div class="message-row assistant" id="thinkingMsg">
+      <div class="message-role">学习助手</div>
+      <div class="bubble assistant thinking">正在思考<span id="thinkingDots">...</span></div>
+    </div>
+  `;
+  qaMessages.insertAdjacentHTML('beforeend', html);
+  scrollToBottom();
+}
+
+function updateThinking(text) {
+  const d = document.getElementById('thinkingDots');
+  if (d) d.textContent = text;
+}
+
+function removeThinking() {
+  const el = document.getElementById('thinkingMsg');
+  if (el) el.remove();
+}
+
+async function sendQuestion(question) {
+  if (!question.trim() || isThinking) return;
+  isThinking = true;
+  questionInput.disabled = true;
+  sendBtn.disabled = true;
+  setStatus('loading', 'AI 正在思考...');
+
+  renderMessage('user', question);
+  renderThinking();
+
+  let dots = 0;
+  const dotsInterval = setInterval(() => {
+    dots = (dots + 1) % 4;
+    updateThinking('.'.repeat(dots || 3));
+  }, 400);
+
+  try {
+    const body = { question, session_id: sessionId };
+    if (qaBookSelect.value) body.book_id = qaBookSelect.value;
+
+    const resp = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    clearInterval(dotsInterval);
+    removeThinking();
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: '未知错误' }));
+      renderMessage('assistant', '错误: ' + (err.detail || resp.statusText));
+      renderSources([]);
+    } else {
+      const data = await resp.json();
+      sessionId = data.session_id;
+      renderMessage('assistant', data.answer, data.sources, data.trace || []);
+      renderSources(data.sources);
+      setStatus('ready', '就绪');
+    }
+  } catch (e) {
+    clearInterval(dotsInterval);
+    removeThinking();
+    renderMessage('assistant', '网络错误: ' + e.message);
+    renderSources([]);
+    setStatus('error', '网络错误');
+  } finally {
+    isThinking = false;
+    questionInput.disabled = false;
+    sendBtn.disabled = false;
+    questionInput.focus();
+    autoResizeTextarea();
+  }
+}
+
+sendBtn.addEventListener('click', () => {
+  const q = questionInput.value.trim();
+  if (q) { questionInput.value = ''; autoResizeTextarea(); sendQuestion(q); }
+});
+questionInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    const q = questionInput.value.trim();
+    if (q) { questionInput.value = ''; autoResizeTextarea(); sendQuestion(q); }
+  }
+});
+questionInput.addEventListener('input', autoResizeTextarea);
+
+// ============================================================
+// Books Tab
+// ============================================================
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+
+uploadZone.addEventListener('click', () => fileInput.click());
+
+uploadZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  uploadZone.classList.add('dragover');
+});
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) handleUpload(file);
+});
+
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) handleUpload(e.target.files[0]);
+});
+
+async function handleUpload(file) {
+  if (!file.name.endsWith('.txt')) {
+    showToast('仅支持 .txt 文件', 'error');
+    return;
+  }
+  showLoading('上传中...');
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+    const resp = await fetch('/api/upload', { method: 'POST', body: formData });
+    const data = await resp.json();
+    hideLoading();
+    if (resp.ok) {
+      showToast('教材上传成功！', 'success');
+      loadTextbooks();
+      document.querySelector('[data-tab="books"]').click();
+    } else {
+      showToast('上传失败: ' + (data.detail || resp.statusText), 'error');
+    }
+  } catch (e) {
+    hideLoading();
+    showToast('上传失败: ' + e.message, 'error');
+  }
+}
+
+async function loadTextbooks() {
+  try {
+    const resp = await fetch('/api/textbooks');
+    const data = await resp.json();
+    textbooks = data.textbooks || [];
+    renderBooks();
+    updateBookSelects();
+  } catch (e) {
+    textbooks = [];
+  }
+}
+
+function formatFileSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+}
+
+function getBookStatusBadges(book) {
+  const badges = [];
+  if (book.status === 'uploaded' || !book.vectorized) {
+    badges.push('<span class="badge badge-warning">待处理</span>');
+  } else if (book.vectorized) {
+    badges.push('<span class="badge badge-success">已入库</span>');
+  }
+  if (book.outline_generated) badges.push('<span class="badge badge-primary">大纲就绪</span>');
+  if (book.quiz_generated) badges.push('<span class="badge badge-primary">题目就绪</span>');
+  return badges.join('');
+}
+
+function renderBooks() {
+  const grid = document.getElementById('booksGrid');
+  const empty = document.getElementById('booksEmpty');
+  document.getElementById('booksCount').textContent = textbooks.length;
+
+  if (!textbooks.length) {
+    grid.innerHTML = '';
+    empty.style.display = '';
+    return;
+  }
+  empty.style.display = 'none';
+
+  grid.innerHTML = textbooks.map(book => `
+    <div class="book-card" id="book-${book.id}">
+      <div class="book-card-body">
+        <div class="book-card-title">${escapeHtml(book.title)}</div>
+        <div class="book-card-meta">${escapeHtml(book.filename)} · ${formatFileSize(book.file_size)} · ${book.chunk_count || 0} 块</div>
+        <div class="book-card-badges">${getBookStatusBadges(book)}</div>
+        <div class="book-card-actions">
+          ${!book.vectorized ? `<button class="btn btn-primary btn-sm" onclick="processBook('${book.id}')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            处理入库
+          </button>` : ''}
+          <button class="btn btn-secondary btn-sm" onclick="deleteBook('${book.id}')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+            删除
+          </button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function processBook(bookId) {
+  showLoading('正在分片向量化...');
+  try {
+    const resp = await fetch(`/api/textbooks/${bookId}/process`, { method: 'POST' });
+    const data = await resp.json();
+    hideLoading();
+    if (resp.ok) {
+      showToast(`处理完成！共 ${data.chunk_count} 个文档块`, 'success');
+      loadTextbooks();
+    } else {
+      showToast('处理失败: ' + (data.detail || ''), 'error');
+    }
+  } catch (e) {
+    hideLoading();
+    showToast('处理失败: ' + e.message, 'error');
+  }
+}
+
+async function deleteBook(bookId) {
+  if (!confirm('确定删除这本教材？相关大纲和向量数据也会被删除。')) return;
+  try {
+    const resp = await fetch(`/api/textbooks/${bookId}`, { method: 'DELETE' });
+    if (resp.ok) {
+      showToast('教材已删除', 'success');
+      loadTextbooks();
+    }
+  } catch (e) {
+    showToast('删除失败: ' + e.message, 'error');
+  }
+}
+
+// ============================================================
+// Outline Tab
+// ============================================================
+const outlineBookSelect = document.getElementById('outlineBookSelect');
+const generateOutlineBtn = document.getElementById('generateOutlineBtn');
+const outlineBody = document.getElementById('outlineBody');
+const outlineContent = document.getElementById('outlineContent');
+const outlineEmpty = document.getElementById('outlineEmpty');
+
+outlineBookSelect.addEventListener('change', async () => {
+  const bookId = outlineBookSelect.value;
+  generateOutlineBtn.disabled = !bookId;
+  if (!bookId) {
+    outlineContent.style.display = 'none';
+    outlineEmpty.style.display = '';
+    return;
+  }
+  loadOutline(bookId);
+});
+
+generateOutlineBtn.addEventListener('click', async () => {
+  const bookId = outlineBookSelect.value;
+  if (!bookId) return;
+  showLoading('正在生成课程大纲...');
+  try {
+    const resp = await fetch(`/api/outline/generate/${bookId}`, { method: 'POST' });
+    const data = await resp.json();
+    hideLoading();
+    if (resp.ok) {
+      showToast(`大纲生成完成！共 ${data.chapter_count} 个章节`, 'success');
+      loadOutline(bookId);
+      loadTextbooks();
+    } else {
+      showToast('生成失败: ' + (data.detail || ''), 'error');
+    }
+  } catch (e) {
+    hideLoading();
+    showToast('生成失败: ' + e.message, 'error');
+  }
+});
+
+async function loadOutline(bookId) {
+  try {
+    const resp = await fetch(`/api/outline/${bookId}`);
+    if (!resp.ok) {
+      outlineContent.style.display = 'none';
+      outlineEmpty.style.display = '';
+      outlineEmpty.querySelector('h3').textContent = '暂无大纲';
+      outlineEmpty.querySelector('p').textContent = '点击上方「生成大纲」开始';
+      return;
+    }
+    const data = await resp.json();
+    currentOutline = data;
+    currentOutlineBookId = bookId;
+    renderOutline(data);
+  } catch (e) {
+    outlineContent.style.display = 'none';
+    outlineEmpty.style.display = '';
+  }
+}
+
+function renderOutline(data) {
+  outlineEmpty.style.display = 'none';
+  outlineContent.style.display = '';
+
+  const chapters = data.chapters || [];
+  outlineContent.innerHTML = `
+    <div class="card" style="margin-bottom: 16px;">
+      <div class="card-header">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          ${escapeHtml(data.title || '课程大纲')}
+        </div>
+        <span class="badge badge-primary">${chapters.length} 章节</span>
+      </div>
+      ${data.description ? `<div class="card-body" style="padding-bottom:0;"><p style="font-size:13px;color:var(--text-secondary);">${escapeHtml(data.description)}</p></div>` : ''}
+    </div>
+    <div class="outline-tree card">
+      ${chapters.map((ch, i) => `
+        <div class="outline-item">
+          <div class="outline-chapter" onclick="toggleChapter(this)">
+            <div class="outline-toggle"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="outline-chapter-num">${i + 1}</div>
+            <div class="outline-chapter-info">
+              <div class="outline-chapter-title">${escapeHtml(ch.title)}</div>
+              ${ch.description ? `<div class="outline-chapter-desc">${escapeHtml(ch.description)}</div>` : ''}
+            </div>
+          </div>
+          ${ch.sections && ch.sections.length ? `
+            <div class="outline-sections">
+              ${ch.sections.map(sec => `
+                <div class="outline-section" onclick="loadChapterContent('${ch.id}', '${escapeHtml(sec.title)}')">
+                  <div class="outline-section-dot"></div>
+                  <div class="outline-section-info">
+                    <div class="outline-section-title">${escapeHtml(sec.title)}</div>
+                    ${sec.key_points && sec.key_points.length ? `<div class="outline-section-points">${escapeHtml(sec.key_points.slice(0,3).join('、'))}</div>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+              ${ch.key_points && ch.key_points.length ? `
+                <div style="padding: 4px 12px 4px 24px;">
+                  <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">核心知识点</div>
+                  <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                    ${ch.key_points.map(p => `<span class="badge badge-gray">${escapeHtml(p)}</span>`).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+        </div>
+      `).join('')}
+    </div>
+    <div id="chapterContentViewer" style="display:none;"></div>
+  `;
+}
+
+function toggleChapter(el) {
+  const wasExpanded = el.classList.contains('expanded');
+  document.querySelectorAll('.outline-chapter').forEach(c => c.classList.remove('expanded'));
+  document.querySelectorAll('.outline-sections').forEach(s => s.classList.remove('open'));
+  if (!wasExpanded) {
+    el.classList.add('expanded');
+    const toggle = el.querySelector('.outline-toggle');
+    if (toggle) toggle.classList.add('expanded');
+    const sections = el.nextElementSibling;
+    if (sections && sections.classList.contains('outline-sections')) {
+      sections.classList.add('open');
+    }
+  }
+}
+
+async function loadChapterContent(chapterId, title) {
+  const bookId = currentOutlineBookId;
+  if (!bookId) return;
+  showLoading('生成章节内容...');
+  try {
+    const resp = await fetch(`/api/chapter/${bookId}/${chapterId}`);
+    const data = await resp.json();
+    hideLoading();
+    if (resp.ok) {
+      const viewer = document.getElementById('chapterContentViewer');
+      viewer.style.display = '';
+      viewer.innerHTML = `
+        <div class="outline-content-viewer">
+          <div class="card-header">
+            <div class="card-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/></svg>
+              ${escapeHtml(data.chapter_title)}
+            </div>
+            ${data.cached ? '<span class="badge badge-success">已缓存</span>' : ''}
+            <button class="btn btn-secondary btn-sm" onclick="this.closest('#chapterContentViewer').style.display='none'">收起</button>
+          </div>
+          <div class="card-body"><pre>${escapeHtml(data.content)}</pre></div>
+        </div>
+      `;
+      viewer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      showToast('加载失败: ' + (data.detail || ''), 'error');
+    }
+  } catch (e) {
+    hideLoading();
+    showToast('加载失败: ' + e.message, 'error');
+  }
+}
+
+// ============================================================
+// Quiz Tab
+// ============================================================
+const quizBookSelect = document.getElementById('quizBookSelect');
+const quizCountInput = document.getElementById('quizCountInput');
+const startQuizBtn = document.getElementById('startQuizBtn');
+const quizQuestions = document.getElementById('quizQuestions');
+const quizPanel = document.getElementById('quizPanel');
+
+startQuizBtn.addEventListener('click', async () => {
+  const bookId = quizBookSelect.value;
+  if (!bookId) { showToast('请先选择教材', 'error'); return; }
+  const count = parseInt(quizCountInput.value) || 10;
+  showLoading('正在生成测试题...');
+  try {
+    const resp = await fetch(`/api/quiz/generate/${bookId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ count }),
+    });
+    const data = await resp.json();
+    hideLoading();
+    if (resp.ok) {
+      currentQuiz = data;
+      currentQuizAnswers = {};
+      currentQuizResult = null;
+      renderQuizQuestions(data.questions || []);
+      loadTextbooks();
+    } else {
+      showToast('生成失败: ' + (data.detail || ''), 'error');
+    }
+  } catch (e) {
+    hideLoading();
+    showToast('生成失败: ' + e.message, 'error');
+  }
+});
+
+function renderQuizQuestions(questions) {
+  if (!questions.length) {
+    showToast('未能生成题目，请重试', 'error');
+    return;
+  }
+  quizQuestions.style.display = '';
+  quizQuestions.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+      <div style="font-size:16px;font-weight:600;">测试卷（共 ${questions.length} 题）</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-success" onclick="submitQuiz()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          提交答案
+        </button>
+        <button class="btn btn-secondary" onclick="resetQuiz()">重新测试</button>
+      </div>
+    </div>
+    <div class="quiz-questions">
+      ${questions.map((q, i) => `
+        <div class="quiz-question-card" id="quiz-q-${i}">
+          <div class="quiz-question-header">
+            <div class="quiz-q-num">${i + 1}</div>
+            <div class="quiz-q-text">${escapeHtml(q.question)}</div>
+            <div class="quiz-q-status unanswered" id="quiz-status-${i}">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/></svg>
+            </div>
+          </div>
+          <div class="quiz-options">
+            ${(q.options || []).map(opt => `
+              <div class="quiz-option" data-q="${i}" data-label="${opt.label}" onclick="selectOption(this, '${opt.label}')">
+                <div class="quiz-option-label">${opt.label}</div>
+                <div>${escapeHtml(opt.text)}</div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="quiz-explanation" id="quiz-exp-${i}" style="display:none;">
+            <strong>解析：</strong>${escapeHtml(q.explanation || '暂无解析')}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  quizQuestions.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function selectOption(el, label) {
+  const qIndex = el.dataset.q;
+  document.querySelectorAll(`#quiz-q-${qIndex} .quiz-option`).forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  const q = currentQuiz.questions[qIndex];
+  currentQuizAnswers[qIndex] = {
+    label,
+    question: q.question,
+    options: q.options || [],
+    answer: label,
+    correct_answer: q.answer,
+    explanation: q.explanation || '',
+  };
+  document.getElementById(`quiz-status-${qIndex}`).className = 'quiz-q-status answered';
+  document.getElementById(`quiz-status-${qIndex}`).innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>';
+}
+
+async function submitQuiz() {
+  const questions = currentQuiz?.questions || [];
+  const submissions = [];
+  for (let i = 0; i < questions.length; i++) {
+    if (!currentQuizAnswers[i]) {
+      showToast(`第 ${i + 1} 题尚未作答`, 'error');
+      return;
+    }
+    submissions.push(currentQuizAnswers[i]);
+  }
+  showLoading('批改中...');
+  try {
+    const resp = await fetch('/api/quiz/grade', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(submissions),
+    });
+    const result = await resp.json();
+    hideLoading();
+    currentQuizResult = result;
+    renderQuizResult(result, questions);
+  } catch (e) {
+    hideLoading();
+    showToast('批改失败: ' + e.message, 'error');
+  }
+}
+
+function renderQuizResult(result, questions) {
+  for (let i = 0; i < questions.length; i++) {
+    const correct = result.details[i];
+    const options = document.querySelectorAll(`#quiz-q-${i} .quiz-option`);
+    options.forEach(opt => {
+      const label = opt.dataset.label;
+      opt.onclick = null;
+      opt.style.cursor = 'default';
+      if (label === correct.correct_answer) {
+        opt.classList.add('correct-option');
+        opt.onclick = () => {};
+      } else if (label === correct.user_answer && !correct.is_correct) {
+        opt.classList.add('wrong-option');
+        opt.onclick = () => {};
+      }
+    });
+    const statusEl = document.getElementById(`quiz-status-${i}`);
+    if (correct.is_correct) {
+      statusEl.className = 'quiz-q-status correct';
+      statusEl.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>';
+    } else {
+      statusEl.className = 'quiz-q-status wrong';
+      statusEl.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+    }
+    document.getElementById(`quiz-exp-${i}`).style.display = '';
+  }
+
+  const resultEl = document.createElement('div');
+  resultEl.className = 'quiz-result';
+  resultEl.innerHTML = `
+    <div class="quiz-score">${result.score}%</div>
+    <div class="quiz-score-label">${result.passed ? '恭喜通过！' : '继续加油！'}</div>
+    <div class="quiz-score-detail">
+      <span>正确 ${result.correct}/${result.total} 题</span>
+      <span>${result.score >= 60 ? '合格' : '不合格'}</span>
+    </div>
+  `;
+  quizQuestions.insertBefore(resultEl, quizQuestions.firstChild);
+  quizQuestions.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function resetQuiz() {
+  currentQuiz = null;
+  currentQuizAnswers = {};
+  currentQuizResult = null;
+  quizQuestions.style.display = 'none';
+  quizQuestions.innerHTML = '';
+}
+
+// ============================================================
+// Quiz Tab - add to wrong answers on submit
+// ============================================================
+const quizGradeResultEl = {
+  bookId: null,
+  bookTitle: null,
+};
+
+async function submitQuiz() {
+  const questions = currentQuiz?.questions || [];
+  const submissions = [];
+  for (let i = 0; i < questions.length; i++) {
+    if (!currentQuizAnswers[i]) {
+      showToast(`第 ${i + 1} 题尚未作答`, 'error');
+      return;
+    }
+    submissions.push(currentQuizAnswers[i]);
+  }
+  showLoading('批改中...');
+  try {
+    const resp = await fetch('/api/quiz/grade', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        submissions,
+        book_id: currentQuiz?.book_id || quizBookSelect.value,
+        book_title: currentQuiz?.book_title || quizBookSelect.options[quizBookSelect.selectedIndex]?.text || '',
+      }),
+    });
+    const result = await resp.json();
+    hideLoading();
+    currentQuizResult = result;
+    renderQuizResult(result, questions);
+    // Auto-add wrong answers
+    if (result.wrong_entries && result.wrong_entries.length > 0) {
+      const wrongToAdd = result.wrong_entries.map(w => ({
+        question: w.question,
+        options: w.options || [],
+        correct_answer: w.correct_answer,
+        user_answer: w.user_answer,
+        explanation: w.explanation || '',
+        book_id: result.book_id || currentQuiz?.book_id || quizBookSelect.value,
+        book_title: result.book_title || quizBookSelect.options[quizBookSelect.selectedIndex]?.text || '',
+      }));
+      await addWrongAnswersBatch(wrongToAdd);
+      showToast(`已将 ${wrongToAdd.length} 道错题加入错题本`, 'success');
+    }
+  } catch (e) {
+    hideLoading();
+    showToast('批改失败: ' + e.message, 'error');
+  }
+}
+
+async function addWrongAnswersBatch(wrongList) {
+  try {
+    await Promise.all(wrongList.map(w => fetch('/api/wrong-answers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(w),
+    })));
+    loadWrongAnswers();
+  } catch (e) {
+    // silent fail
+  }
+}
+
+async function addSingleWrongAnswer(entry) {
+  try {
+    await fetch('/api/wrong-answers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(entry),
+    });
+    loadWrongAnswers();
+  } catch (e) {
+    // silent fail
+  }
+}
+
+// ============================================================
+// Wrong Answers Tab
+// ============================================================
+const waContent = document.getElementById('waContent');
+
+async function loadWrongAnswers() {
+  try {
+    const resp = await fetch('/api/wrong-answers/grouped');
+    const data = await resp.json();
+    renderWAStats(data.stats);
+    renderWAGrouped(data.grouped);
+  } catch (e) {
+    waContent.innerHTML = '<div class="wa-empty"><h3>加载失败</h3><p>' + escapeHtml(e.message) + '</p></div>';
+  }
+}
+
+function renderWAStats(stats) {
+  document.getElementById('waStatTotal').textContent = stats.total || 0;
+  document.getElementById('waStatUnreviewed').textContent = (stats.total || 0) - (stats.reviewed || 0);
+  document.getElementById('waStatReviewed').textContent = stats.reviewed || 0;
+}
+
+function renderWAGrouped(grouped) {
+  if (!grouped || Object.keys(grouped).length === 0) {
+    waContent.innerHTML = `
+      <div class="wa-empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="12" y1="18" x2="12" y2="12"/>
+          <line x1="9" y1="15" x2="15" y2="15"/>
+        </svg>
+        <h3>暂无错题</h3>
+        <p>在「测试中心」完成测验后，做错的题目会自动收录到这里</p>
+      </div>
+    `;
+    return;
+  }
+
+  let html = '<div class="wa-group-list">';
+  const bookIds = Object.keys(grouped);
+  for (const bookId of bookIds) {
+    const book = grouped[bookId];
+    html += `
+      <div class="wa-book-group" id="wa-book-${bookId}">
+        <div class="wa-book-header" onclick="toggleWABook('${bookId}')">
+          <div class="wa-book-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          </div>
+          <div class="wa-book-info">
+            <div class="wa-book-title">${escapeHtml(book.book_title)}</div>
+            <div class="wa-book-meta">${book.total} 道错题 · ${book.reviewed_count} 已复习</div>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); deleteWABook('${bookId}')" title="清空此教材错题">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+          </button>
+          <div class="wa-book-toggle" id="wa-book-toggle-${bookId}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+        </div>
+        <div class="wa-book-body" id="wa-book-body-${bookId}">
+    `;
+
+    const chapterIds = Object.keys(book.chapters || {});
+    if (chapterIds.length === 0) {
+      html += '<div style="padding:12px 18px;color:var(--text-muted);font-size:13px;">暂无错题</div>';
+    } else {
+      for (const chId of chapterIds) {
+        const ch = book.chapters[chId];
+        const allReviewed = ch.reviewed_count === ch.total && ch.total > 0;
+        html += `
+          <div class="wa-chapter-group" id="wa-ch-${bookId}-${chId}">
+            <div class="wa-chapter-header" onclick="toggleWAChapter('${bookId}','${chId}')">
+              <div class="wa-chapter-dot ${allReviewed ? 'all-reviewed' : ''}"></div>
+              <div class="wa-chapter-info">
+                <div class="wa-chapter-title">${escapeHtml(ch.chapter_title || '未分类')}</div>
+                <div class="wa-chapter-meta">${ch.total} 题 · ${ch.reviewed_count} 已复习</div>
+              </div>
+              <div class="wa-chapter-toggle" id="wa-ch-toggle-${bookId}-${chId}">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+              </div>
+            </div>
+            <div class="wa-chapter-body" id="wa-ch-body-${bookId}-${chId}">
+              ${ch.entries.map(entry => renderWAEntry(entry)).join('')}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    html += '</div></div>';
+  }
+  html += '</div>';
+  waContent.innerHTML = html;
+}
+
+function renderWAEntry(entry) {
+  const isReviewed = entry.reviewed;
+  const userAns = entry.user_answer || '';
+  const correctAns = entry.correct_answer || '';
+  const isUserCorrect = userAns.toUpperCase() === correctAns.toUpperCase();
+
+  return `
+    <div class="wa-entry ${isReviewed ? 'reviewed' : ''}" id="wa-entry-${entry.id}">
+      <div class="wa-entry-header" onclick="toggleWAEntry('${entry.id}')">
+        <div class="wa-entry-status ${isReviewed ? 'reviewed' : 'unreviewed'}">
+          ${isReviewed
+            ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>'
+            : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'
+          }
+        </div>
+        <div class="wa-entry-info">
+          <div class="wa-entry-q">${escapeHtml(entry.question || '')}</div>
+          <div class="wa-entry-meta">
+            你的答案: <span style="color:${isUserCorrect ? 'var(--success)' : 'var(--error)'}">${escapeHtml(userAns)}</span>
+            · 正确答案: <span style="color:var(--success)">${escapeHtml(correctAns)}</span>
+            · ${formatRelTime(entry.added_at)}
+          </div>
+        </div>
+        <div class="wa-entry-actions">
+          <button class="btn btn-sm ${isReviewed ? 'btn-secondary' : 'btn-success'}"
+            onclick="event.stopPropagation(); toggleWAReview('${entry.id}', ${!isReviewed})"
+            title="${isReviewed ? '取消掌握' : '标记为已掌握'}">
+            ${isReviewed
+              ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>'
+              : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="20 6 9 17 4 12"/></svg>'
+            }
+          </button>
+          <button class="btn btn-danger btn-sm"
+            onclick="event.stopPropagation(); deleteWAEntry('${entry.id}')"
+            title="删除">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="wa-entry-body" id="wa-entry-body-${entry.id}">
+        <div class="wa-entry-answer-row">
+          <span class="wa-entry-answer-label">题目</span>
+          <span class="wa-entry-answer-value">${escapeHtml(entry.question || '')}</span>
+        </div>
+        <div class="wa-entry-answer-row">
+          <span class="wa-entry-answer-label">选项</span>
+          <div style="flex:1;">
+            ${(entry.options || []).map(opt => `
+              <div style="padding:2px 0;color:${opt.label === correctAns ? 'var(--success);font-weight:600' : (opt.label === userAns && !isUserCorrect ? 'var(--error)' : 'var(--text-main)')}">
+                ${opt.label}. ${escapeHtml(opt.text || '')}
+                ${opt.label === correctAns ? ' ✓' : ''}
+                ${opt.label === userAns && !isUserCorrect ? ' (你的答案)' : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        <div class="wa-entry-answer-row">
+          <span class="wa-entry-answer-label">你的答案</span>
+          <span class="wa-entry-answer-value ${!isUserCorrect ? 'user-wrong' : 'correct'}">${escapeHtml(userAns)} ${!isUserCorrect ? '✗' : '✓'}</span>
+        </div>
+        <div class="wa-entry-answer-row">
+          <span class="wa-entry-answer-label">正确答案</span>
+          <span class="wa-entry-answer-value correct">${escapeHtml(correctAns)}</span>
+        </div>
+        ${entry.explanation ? `
+          <div class="wa-entry-exp">
+            <strong>解析：</strong>${escapeHtml(entry.explanation)}
+          </div>
+        ` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function toggleWABook(bookId) {
+  const body = document.getElementById(`wa-book-body-${bookId}`);
+  const header = document.querySelector(`#wa-book-${bookId} .wa-book-header`);
+  const toggle = document.getElementById(`wa-book-toggle-${bookId}`);
+  if (!body || !header) return;
+  body.classList.toggle('open');
+  header.classList.toggle('expanded');
+  toggle.classList.toggle('expanded');
+}
+
+function toggleWAChapter(bookId, chId) {
+  const body = document.getElementById(`wa-ch-body-${bookId}-${chId}`);
+  const toggle = document.getElementById(`wa-ch-toggle-${bookId}-${chId}`);
+  if (!body) return;
+  body.classList.toggle('open');
+  toggle.classList.toggle('expanded');
+}
+
+function toggleWAEntry(entryId) {
+  const body = document.getElementById(`wa-entry-body-${entryId}`);
+  if (!body) return;
+  body.classList.toggle('open');
+}
+
+async function toggleWAReview(entryId, toReviewed) {
+  try {
+    await fetch(`/api/wrong-answers/${entryId}/review?reviewed=${toReviewed}`, { method: 'POST' });
+    loadWrongAnswers();
+    showToast(toReviewed ? '已标记为掌握' : '已取消掌握标记', 'success');
+  } catch (e) {
+    showToast('操作失败', 'error');
+  }
+}
+
+async function deleteWAEntry(entryId) {
+  if (!confirm('确定删除这道错题？')) return;
+  try {
+    await fetch(`/api/wrong-answers/${entryId}`, { method: 'DELETE' });
+    loadWrongAnswers();
+    showToast('已删除', 'success');
+  } catch (e) {
+    showToast('删除失败', 'error');
+  }
+}
+
+async function deleteWABook(bookId) {
+  if (!confirm('确定清空此教材下的所有错题？')) return;
+  try {
+    await fetch(`/api/wrong-answers/book/${bookId}`, { method: 'DELETE' });
+    loadWrongAnswers();
+    showToast('已清空', 'success');
+  } catch (e) {
+    showToast('删除失败', 'error');
+  }
+}
+
+function formatRelTime(isoString) {
+  if (!isoString) return '';
+  try {
+    const d = new Date(isoString);
+    const now = new Date();
+    const diff = Math.floor((now - d) / 1000);
+    if (diff < 60) return '刚刚';
+    if (diff < 3600) return Math.floor(diff / 60) + '分钟前';
+    if (diff < 86400) return Math.floor(diff / 3600) + '小时前';
+    if (diff < 2592000) return Math.floor(diff / 86400) + '天前';
+    return d.toLocaleDateString('zh-CN');
+  } catch {
+    return isoString;
+  }
+}
+
+// Load wrong answers when tab is shown
+const waTabEl = document.getElementById('tab-wrong');
+if (waTabEl) {
+  const waTabObserver = new MutationObserver(() => {
+    if (waTabEl.classList.contains('active') && !waTabEl._loaded) {
+      waTabEl._loaded = true;
+      loadWrongAnswers();
+    }
+  });
+  waTabObserver.observe(waTabEl, { attributes: true, attributeFilter: ['class'] });
+}
+
+// ============================================================
+// Book Selects
+// ============================================================
+function updateBookSelects() {
+  const vectorizedBooks = textbooks.filter(b => b.vectorized);
+
+  [qaBookSelect, outlineBookSelect, quizBookSelect].forEach(sel => {
+    if (sel.id === 'qaBookSelect') {
+      sel.innerHTML = '<option value="">全部教材</option>' +
+        vectorizedBooks.map(b => `<option value="${b.id}">${escapeHtml(b.title)}</option>`).join('');
+    } else {
+      sel.innerHTML = '<option value="">选择教材...</option>' +
+        vectorizedBooks.map(b => `<option value="${b.id}">${escapeHtml(b.title)}</option>`).join('');
+    }
+  });
+}
+
+// ============================================================
+// Init
+// ============================================================
+async function init() {
+  try {
+    const resp = await fetch('/api/health');
+    const data = await resp.json();
+    if (data.textbooks) {
+      textbooks = data.textbooks;
+    }
+    loadTextbooks();
+    updateBookSelects();
+    setStatus('ready', '就绪');
+  } catch (e) {
+    setStatus('error', '无法连接服务器');
+  }
+}
+
+init();
+</script>
+</body>
+</html>

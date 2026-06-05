@@ -483,6 +483,26 @@ async def delete_textbook(book_id: str):
     outline_store.delete_outline(book_id)
     textbook_manager.delete_textbook(book_id)
 
+    try:
+        from bm25_index import BM25Indexer
+        indexer = BM25Indexer()
+        indexer.load()
+        original_size = indexer.size
+        indexer.corpus = [
+            c for c in indexer.corpus
+            if c.metadata.get("book_id") != book_id
+        ]
+        texts = [c.tokenized_text for c in indexer.corpus if c.tokenized_text]
+        if texts:
+            from rank_bm25 import BM25Okapi
+            indexer._bm25 = BM25Okapi(texts)
+        else:
+            indexer._bm25 = None
+        indexer.save()
+        logger.info(f"BM25 索引已更新，删除了 {original_size - indexer.size} 个 chunks")
+    except Exception as e:
+        logger.warning(f"BM25 索引更新失败（不影响教材删除）：{e}")
+
     import vector_store as vs
     vs._vector_store = None
 

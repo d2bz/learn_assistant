@@ -21,6 +21,8 @@ from langgraph.graph import END, START, StateGraph
 
 import config
 import vector_store
+import query_transform
+import retrieval_rerank
 
 logger = logging.getLogger(__name__)
 
@@ -98,6 +100,17 @@ USER_PROMPT_TEMPLATE = """【教材内容】
 ---
 请根据【教材内容】回答【用户问题】。"""
 
+USER_PROMPT_TEMPLATE_WITH_REWRITE = """【改写后的问题（用于检索）】
+{rewritten_query}
+
+【教材内容】
+{context}
+---
+【用户原始问题】
+{question}
+---
+请根据【教材内容】回答【用户原始问题】。"""
+
 
 # ============================
 # LangGraph State 定义
@@ -106,6 +119,8 @@ USER_PROMPT_TEMPLATE = """【教材内容】
 class GraphState(TypedDict):
     """RAG Graph 的状态结构"""
     question: str
+    rewritten_query: Annotated[str, "replace"]   # [新增] LLM 改写后的学术化查询
+    multi_queries: Annotated[list, "replace"]   # [新增] 多角度检索 query 列表
     book_id: str | None
     context: Annotated[str, "replace"]
     answer: Annotated[str, "replace"]
@@ -198,9 +213,10 @@ def retrieve_node(state: GraphState) -> dict:
 
 
 def generate_node(state: GraphState) -> dict:
-    """生成节点：基于检索结果生成答案"""
+    """生成节点：基于 RRF 重排后的检索结果生成答案"""
     start = time.time()
     question = state["question"]
+    rewritten_query = state.get("rewritten_query", question)
     context = state["context"]
 
     llm = DashScopeChatModel(
@@ -209,17 +225,34 @@ def generate_node(state: GraphState) -> dict:
         max_tokens=config.LLM_MAX_TOKENS,
     )
 
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", SYSTEM_PROMPT),
-        ("human", USER_PROMPT_TEMPLATE),
-    ])
-
-    chain = prompt | llm | StrOutputParser()
-    answer = chain.invoke({
-        "context": context,
-        "question": question,
-    })
+    if rewritten_query and rewritten_query != question:
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", SYSTEM_PROMPT),
+            ("human", USER_PROMPT_TEMPLATE_WITH_REWRITE),
+        ])
+        chain = prompt | llm | StrOutputParser()
+        answer = chain.invoke({
+            "rewritten_query": rewritten_query,
+            "context": context,
+            "question": question,
+        })
+    else:
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", SYSTEM_PROMPT),
+            ("human", USER_PROMPT_TEMPLATE),
+        ])
+        chain = prompt | llm | StrOutputParser()
+        answer = chain.invoke({
+            "context": context,
+            "question": question,
+        })
     duration_ms = int((time.time() - start) * 1000)
+
+    print(f"\n[generate] ========== 生成答案 ==========")
+    print(f"  耗时: {duration_ms}ms")
+    print(f"  答案长度: {len(answer)} 字符")
+    print(f"  答案预览: {answer[:200].replace(chr(10), ' ')}...")
+    print(f"[generate] ======================================\n")
 
     trace_entry = {
         "node": "generate",
@@ -247,14 +280,28 @@ def should_loop(state: GraphState) -> str:
 # ============================
 
 def _create_rag_graph():
-    """构建 RAG StateGraph"""
+    """构建 RAG StateGraph（增强版：Query Transform → 双路检索 → RRF重排 → 生成）"""
+    print(f"\n[rag_graph] ========== RAG Graph 配置 ==========")
+    print(f"  LLM 模型: {config.LLM_MODEL}")
+    print(f"  Embedding 模型: {config.EMBEDDING_MODEL}")
+    print(f"  TOP_K: {config.TOP_K}")
+    print(f"  BM25 启用: {config.BM25_ENABLED}")
+    print(f"  BM25 索引: {config.BM25_INDEX_PATH}")
+    print(f"  RRF_K: {config.RRF_K}")
+    print(f"  VECTOR_SEARCH_K_MULTIPLIER: {config.VECTOR_SEARCH_K_MULTIPLIER}")
+    print(f"[rag_graph] ===================================\n")
+
     workflow = StateGraph(GraphState)
 
-    workflow.add_node("retrieve", retrieve_node)
+    workflow.add_node("query_transform", query_transform.query_transform_node)
+    workflow.add_node("dual_retrieve", retrieval_rerank.dual_retrieve_node)
+    workflow.add_node("rerank", retrieval_rerank.rerank_node)
     workflow.add_node("generate", generate_node)
 
-    workflow.add_edge(START, "retrieve")
-    workflow.add_edge("retrieve", "generate")
+    workflow.add_edge(START, "query_transform")
+    workflow.add_edge("query_transform", "dual_retrieve")
+    workflow.add_edge("dual_retrieve", "rerank")
+    workflow.add_edge("rerank", "generate")
     workflow.add_edge("generate", END)
 
     compiled = workflow.compile()
@@ -292,6 +339,8 @@ def answer_question(question: str, book_id: str | None = None) -> dict:
             "answer": "请输入有效的问题。",
             "sources": [],
             "question": question,
+            "rewritten_query": "",
+            "multi_queries": [],
             "trace": [],
             "graph_type": "langgraph",
         }
@@ -309,6 +358,8 @@ def answer_question(question: str, book_id: str | None = None) -> dict:
 
         result = graph.invoke({
             "question": question,
+            "rewritten_query": "",
+            "multi_queries": [],
             "book_id": book_id or "",
             "context": "",
             "answer": "",
@@ -350,6 +401,8 @@ def answer_question(question: str, book_id: str | None = None) -> dict:
             "answer": result.get("answer", ""),
             "sources": sources,
             "question": question,
+            "rewritten_query": result.get("rewritten_query", ""),
+            "multi_queries": result.get("multi_queries", []),
             "trace": full_trace,
             "graph_type": "langgraph",
         }
@@ -360,6 +413,8 @@ def answer_question(question: str, book_id: str | None = None) -> dict:
             "answer": f"抱歉，发生错误：{str(e)}\n\n请检查：\n1. API Key 是否正确配置\n2. 网络连接是否正常\n3. 配置文件中的模型名称是否正确",
             "sources": [],
             "question": question,
+            "rewritten_query": "",
+            "multi_queries": [],
             "trace": [{
                 "node": "error",
                 "title": "错误",

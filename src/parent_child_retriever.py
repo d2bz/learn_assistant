@@ -305,14 +305,20 @@ class SemanticParentChildRetriever:
         import uuid
         return [f"{prefix}_{uuid.uuid4().hex[:8]}" for _ in range(n)]
 
-    def add_documents(self, documents: list, ids=None) -> None:
-        """将文档入库，自动完成父子块分割。"""
+    def add_documents(self, documents: list, ids=None) -> list[dict]:
+        """将文档入库，自动完成父子块分割，并构建 BM25 索引。
+
+        Returns:
+            list[dict]: 入库 chunk 列表，供 BM25 索引使用。
+            每个 dict 包含 {"id": str, "text": str, "metadata": dict}
+        """
         from langchain_core.documents import Document
 
         all_child_docs: list[Document] = []
         all_child_ids: list[str] = []
         all_parent_ids: list[str] = []
         total_parents = 0
+        all_chunks: list[dict] = []  # 用于 BM25 索引
 
         for doc in documents:
             if hasattr(doc, "page_content"):
@@ -341,6 +347,11 @@ class SemanticParentChildRetriever:
                     all_child_ids.append(child_id)
                     self._child_id_to_parent_id[child_id] = parent_id
                     all_parent_ids.append(parent_id)
+                    all_chunks.append({
+                        "id": child_id,
+                        "text": child_text,
+                        "metadata": {**child_meta, "doc_id": parent_id},
+                    })
 
         if all_child_docs:
             self.vectorstore.add_documents(all_child_docs, ids=all_child_ids)
@@ -348,6 +359,8 @@ class SemanticParentChildRetriever:
                 f"入库完成：{total_parents} 个父块，{len(all_child_docs)} 个子块"
                 f"（max_parent={self.max_parent_tokens} tokens, max_child={self.max_child_tokens} tokens）"
             )
+
+        return all_chunks
 
     def similarity_search(self, query: str, top_k: int = 5) -> list:
         """向量检索：Chroma 匹配子块 → 返回完整父块（去重）。"""
@@ -427,7 +440,7 @@ def ingest_documents_with_retriever(
     child_chunk_size: int | None = None,
     child_overlap: int | None = None,
 ) -> dict:
-    """使用语义感知检索器将文档入库。"""
+    """使用语义感知检索器将文档入库，并同步构建 BM25 索引。"""
     from langchain_core.documents import Document
 
     retriever = build_parent_child_retriever(
@@ -447,12 +460,29 @@ def ingest_documents_with_retriever(
         else:
             langchain_docs.append(doc)
 
-    retriever.add_documents(langchain_docs, ids=None)
+    all_chunks = retriever.add_documents(langchain_docs, ids=None)
+
+    if all_chunks:
+        _update_bm25_index(all_chunks)
 
     return {
         "status": "success",
         "doc_count": len(langchain_docs),
+        "chunk_count": len(all_chunks),
     }
+
+
+def _update_bm25_index(new_chunks: list[dict]) -> None:
+    """将新 chunks 增量添加到 BM25 索引"""
+    try:
+        from bm25_index import BM25Indexer
+        indexer = BM25Indexer()
+        indexer.load()
+        indexer.add_chunks(new_chunks)
+        indexer.save()
+        logger.info(f"BM25 索引已更新：+{len(new_chunks)} 个 chunks")
+    except Exception as e:
+        logger.warning(f"BM25 索引更新失败（不影响向量入库）：{e}")
 
 
 def delete_by_book_id(book_id: str, collection_name: str | None = None) -> dict:

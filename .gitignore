@@ -104,3 +104,5 @@ coverage.xml
 poetry.lock
 pip-log.txt
 pip-wheel-metadata/
+
+debug_log.txt

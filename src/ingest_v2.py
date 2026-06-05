@@ -125,9 +125,19 @@ def cmd_stats():
     doc_files = list(docstore_dir.glob("*")) if docstore_dir.exists() else []
     parent_count = len(doc_files)
 
+    bm25_count = 0
+    try:
+        from bm25_index import BM25Indexer
+        indexer = BM25Indexer()
+        indexer.load()
+        bm25_count = indexer.size
+    except Exception:
+        pass
+
     print()
     print(f"  子块向量数 : {child_count}")
     print(f"  父块文档数 : {parent_count}")
+    print(f"  BM25 chunk数 : {bm25_count}")
     print(f"  Chroma 目录 : {chroma_dir}")
     print(f"  Chroma collection: {config.CHROMA_CHILDREN_COLLECTION}")
     print(f"  Docstore 目录: {docstore_dir}")
@@ -198,6 +208,10 @@ def main():
             shutil.rmtree(str(chroma_dir), ignore_errors=True)
         if docstore_dir.exists():
             shutil.rmtree(str(docstore_dir), ignore_errors=True)
+        bm25_path = Path(__file__).parent.parent.resolve() / config.BM25_INDEX_PATH
+        if bm25_path.exists():
+            bm25_path.unlink()
+            logging.info(f"BM25 索引已清空：{bm25_path}")
         logging.info("旧数据已清空")
 
     total_docs = 0
@@ -216,9 +230,18 @@ def main():
             logging.error(f"入库失败: {result.get('message', '未知错误')}")
 
     elapsed = time.time() - start
+    bm25_count = 0
+    try:
+        from bm25_index import BM25Indexer
+        indexer = BM25Indexer()
+        indexer.load()
+        bm25_count = indexer.size
+    except Exception:
+        pass
     print()
     print(f"  状态    : 成功")
     print(f"  文档数  : {total_docs}")
+    print(f"  BM25索引: {bm25_count} 个 chunks")
     print(f"  耗时    : {elapsed:.1f}s")
     print(f"  父块大小: {args.parent_size}")
     print(f"  子块大小: {args.child_size}")

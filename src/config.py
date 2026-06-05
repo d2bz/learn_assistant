@@ -65,6 +65,33 @@ CHROMA_CHILDREN_COLLECTION = "knowledge_base_children"
 DOCSTORE_DIR = "data/docstore"
 
 # ============================
+# Query Transform 配置
+# ============================
+# Multi Query 生成数量
+MULTI_QUERY_COUNT = 4
+
+# ============================
+# BM25 检索配置
+# ============================
+# 是否启用 BM25 关键词检索（设为 False 可回退到纯向量）
+BM25_ENABLED = True
+
+# BM25 索引路径
+BM25_INDEX_PATH = "data/bm25_index.json"
+
+# BM25 检索返回数量（每路）
+BM25_TOP_K = 5
+
+# ============================
+# RRF 重排配置
+# ============================
+# RRF 超参数（经验值：60）
+RRF_K = 60
+
+# 双路召回时，向量检索每路返回数量（放大系数，用于去重后仍有足够候选）
+VECTOR_SEARCH_K_MULTIPLIER = 2
+
+# ============================
 # 应用配置
 # ============================
 # 日志级别：DEBUG / INFO / WARNING / ERROR

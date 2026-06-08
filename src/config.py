@@ -92,6 +92,25 @@ RRF_K = 60
 VECTOR_SEARCH_K_MULTIPLIER = 2
 
 # ============================
+# 重排（Rerank）配置
+# ============================
+# 是否启用重排（DashScope qwen3-rerank）
+RERANK_ENABLED = True
+
+# 重排模型
+RERANK_MODEL = "qwen3-rerank"
+
+# 重排 API endpoint（OpenAI 兼容模式）
+RERANK_API_BASE = "https://dashscope.aliyuncs.com/compatible-api/v1"
+
+# 重排后取 top-N 个子块用于映射父块（留足冗余，因为多个子块可能映射到同一父块）
+RERANK_TOP_N_CHILDREN = 30
+
+# 父块聚合时，hit_count 的权重系数
+# parent_score = max_score + PARENT_COVERAGE_WEIGHT * log(1 + hit_count)
+PARENT_COVERAGE_WEIGHT = 0.05
+
+# ============================
 # 应用配置
 # ============================
 # 日志级别：DEBUG / INFO / WARNING / ERROR

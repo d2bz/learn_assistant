@@ -243,22 +243,6 @@ def dual_retrieve_node(state: "GraphState") -> dict:
         print(f"    {i}. RRF={m.rrf_score:.4f} [{sources_str}] {preview}...")
     print(f"[dual_retrieve] ======================================\n")
 
-    final_results = resolve_to_parents(merged, top_k=config.TOP_K)
-
-    print(f"[dual_retrieve] ========== Parent 映射结果 ==========")
-    print(f"  映射到父块数: {len(final_results)}")
-    for i, r in enumerate(final_results, 1):
-        sources_str = "+".join(r.get("sources", []))
-        score = r.get("score", 0)
-        metadata = r.get("metadata", {})
-        source = metadata.get("source", "未知")
-        chapter = metadata.get("chapter", "未知章节")
-        preview = r.get("content", "")[:80].replace("\n", " ")
-        print(f"    父块{i}: score={score:.4f} [{sources_str}] source={source} chapter={chapter}")
-        print(f"      内容: {preview}...")
-    print(f"[dual_retrieve] ======================================\n")
-
-    context = _format_parent_results(final_results)
     duration_ms = int((time.time() - start) * 1000)
 
     trace_entry = {
@@ -269,8 +253,7 @@ def dual_retrieve_node(state: "GraphState") -> dict:
         "detail": (
             f"向量检索 {len(vector_results)} 个结果，"
             f"{'BM25 ' + str(len([r for r in all_results if hasattr(r, 'source') and r.source == 'bm25'])) + ' 个' if config.BM25_ENABLED else ''}，"
-            f"RRF 合并后 {len(merged)} 个唯一 chunk，"
-            f"映射到 {len(final_results)} 个父块"
+            f"RRF 合并后 {len(merged)} 个唯一 chunk"
         ),
         "inputs": {
             "multi_queries": multi_queries,
@@ -280,14 +263,11 @@ def dual_retrieve_node(state: "GraphState") -> dict:
             "vector_count": len(vector_results),
             "bm25_count": len([r for r in all_results if hasattr(r, "source") and r.source == "bm25"]),
             "merged_count": len(merged),
-            "parent_count": len(final_results),
-            "top_scores": [round(r.rrf_score, 3) for r in merged[:3]],
         },
     }
 
     return {
-        "context": context,
-        "sources": final_results,
+        "merged": merged,
         "trace": [trace_entry],
     }
 
@@ -423,28 +403,197 @@ def _format_parent_results(results: list[dict]) -> str:
 
 def rerank_node(state: "GraphState") -> dict:
     """
-    LangGraph 节点：RRF 重排（双路合并后再次排序，适配 LangGraph 流程）。
+    LangGraph 节点：调用 qwen3-rerank 对子块重排，然后按 parent 聚合返回 top-k 父块。
 
-    当前 dual_retrieve_node 已内含 RRF，此节点作为独立步骤保留，
-    方便后续扩展独立 rerank 逻辑（如 Cohere rerank）。
+    流程：
+    1. 从 state["merged"] 取出 RRF 合并后的子块
+    2. 调用 DashScope qwen3-rerank 重排
+    3. 取 top-N 子块，按 parent_id 聚合
+    4. parent_score = max(child_score) + α·log(1+hit_count)
+    5. 排序取 top-k 父块，格式化为 context
     """
     import time
+    import math
+
     start = time.time()
 
-    sources = state.get("sources", [])
+    merged = state.get("merged", [])
+    rewritten_query = state.get("rewritten_query", state.get("question", ""))
+
+    if not merged:
+        return {
+            "sources": [],
+            "context": "（知识库中未找到相关内容）",
+            "trace": [{
+                "node": "rerank",
+                "title": "重排",
+                "status": "done",
+                "duration_ms": int((time.time() - start) * 1000),
+                "detail": "merged 为空，跳过重排",
+                "inputs": {},
+                "outputs": {"final_count": 0},
+            }],
+        }
+
+    if not config.RERANK_ENABLED:
+        final_results = resolve_to_parents(merged, top_k=config.TOP_K)
+        context = _format_parent_results(final_results)
+        return {
+            "sources": final_results,
+            "context": context,
+            "trace": [{
+                "node": "rerank",
+                "title": "重排",
+                "status": "done",
+                "duration_ms": int((time.time() - start) * 1000),
+                "detail": "RERANK_ENABLED=False，跳过重排，直接映射",
+                "inputs": {"merged_count": len(merged)},
+                "outputs": {"final_count": len(final_results)},
+            }],
+        }
+
+    candidates = merged[: config.RERANK_TOP_N_CHILDREN]
+    documents = [item.content for item in candidates]
+
+    print(f"\n[rerank] ========== 重排开始 ==========")
+    print(f"  查询: {rewritten_query}")
+    print(f"  候选子块数: {len(documents)}")
+    print(f"  模型: {config.RERANK_MODEL}")
+    print(f"[rerank] ======================================\n")
+
+    try:
+        from http import HTTPStatus
+        import dashscope
+
+        resp = dashscope.TextReRank.call(
+            model=config.RERANK_MODEL,
+            query=rewritten_query,
+            documents=documents,
+            top_n=len(documents),
+            return_documents=True,
+        )
+
+        if resp.status_code != HTTPStatus.OK:
+            raise RuntimeError(f"Rerank API error {resp.status_code}: {resp.message}")
+
+        reranked_items = resp.output["results"]
+
+        print(f"[rerank] ========== 重排结果 ==========")
+        print(f"  返回结果数: {len(reranked_items)}")
+        for i, item in enumerate(reranked_items[:5], 1):
+            print(f"    {i}. index={item.get('index')} relevance_score={item.get('relevance_score', 0):.4f}")
+        print(f"[rerank] ======================================\n")
+
+    except Exception as e:
+        print(f"[rerank] 重排失败，降级到 RRF 分数: {e}")
+        reranked_items = [
+            {"index": i, "relevance_score": item.rrf_score}
+            for i, item in enumerate(candidates)
+        ]
+
+    child_scores: dict[int, float] = {
+        item["index"]: item["relevance_score"]
+        for item in reranked_items
+    }
+
+    parent_map: dict[str, dict] = {}
+    for i, item in enumerate(candidates):
+        parent_id = item.metadata.get("doc_id", f"no_parent_{i}")
+        score = child_scores.get(i, 0.0)
+
+        if parent_id not in parent_map:
+            parent_map[parent_id] = {
+                "children": [],
+                "max_score": score,
+            }
+        parent_map[parent_id]["children"].append(i)
+        if score > parent_map[parent_id]["max_score"]:
+            parent_map[parent_id]["max_score"] = score
+
+    for parent_id, data in parent_map.items():
+        hit_count = len(data["children"])
+        data["parent_score"] = data["max_score"] + config.PARENT_COVERAGE_WEIGHT * math.log(1 + hit_count)
+
+    sorted_parents = sorted(
+        parent_map.items(),
+        key=lambda x: x[1]["parent_score"],
+        reverse=True,
+    )
+    top_parents = sorted_parents[: config.TOP_K]
+
+    print(f"[rerank] ========== Parent 聚合结果 ==========")
+    print(f"  唯一父块数: {len(parent_map)}")
+    print(f"  Top{len(top_parents)} 父块:")
+    for i, (parent_id, data) in enumerate(top_parents, 1):
+        print(f"    {i}. parent_id={parent_id[:30]} max_score={data['max_score']:.4f} "
+              f"hit={len(data['children'])} parent_score={data['parent_score']:.4f}")
+    print(f"[rerank] ======================================\n")
+
+    final_results: list[dict] = []
+    for parent_id, data in top_parents:
+        child_indices = data["children"]
+        child_items = [candidates[idx] for idx in child_indices]
+        child_item = child_items[0]
+
+        docstore_parent_content = None
+        from pathlib import Path
+        from langchain_core.documents import Document
+        from langchain_classic.storage import LocalFileStore, create_kv_docstore
+
+        root = Path(__file__).parent.parent.resolve()
+        docstore_path = root / config.DOCSTORE_DIR
+        if docstore_path.exists():
+            try:
+                fs = LocalFileStore(root_path=str(docstore_path))
+                docstore = create_kv_docstore(fs)
+                parent_docs = docstore.mget([parent_id])
+                if parent_docs and parent_docs[0]:
+                    doc = parent_docs[0]
+                    docstore_parent_content = (
+                        doc.page_content
+                        if hasattr(doc, "page_content")
+                        else str(doc)
+                    )
+            except Exception:
+                pass
+
+        content = docstore_parent_content or child_item.content
+        final_results.append({
+            "content": content.strip(),
+            "metadata": {**child_item.metadata, "parent_id": parent_id},
+            "score": data["parent_score"],
+            "sources": child_item.sources,
+            "rerank_max_score": data["max_score"],
+            "rerank_hit_count": len(child_indices),
+        })
+
+    context = _format_parent_results(final_results)
     duration_ms = int((time.time() - start) * 1000)
 
     trace_entry = {
         "node": "rerank",
-        "title": "RRF 重排",
+        "title": "重排与聚合",
         "status": "done",
         "duration_ms": duration_ms,
-        "detail": f"已通过 dual_retrieve 完成 RRF 合并，当前 {len(sources)} 个候选父块",
-        "inputs": {"source_count": len(sources)},
-        "outputs": {"final_count": len(sources)},
+        "detail": (
+            f"候选子块 {len(candidates)} 个，重排后聚合到 "
+            f"{len(parent_map)} 个唯一父块，取 top {len(final_results)}"
+        ),
+        "inputs": {
+            "merged_count": len(merged),
+            "candidates": len(candidates),
+            "query": rewritten_query[:100],
+        },
+        "outputs": {
+            "unique_parents": len(parent_map),
+            "final_count": len(final_results),
+            "top_scores": [round(d["score"], 3) for d in final_results[:3]],
+        },
     }
 
     return {
+        "sources": final_results,
+        "context": context,
         "trace": [trace_entry],
     }
 

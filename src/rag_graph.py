@@ -119,14 +119,15 @@ USER_PROMPT_TEMPLATE_WITH_REWRITE = """【改写后的问题（用于检索）�
 class GraphState(TypedDict):
     """RAG Graph 的状态结构"""
     question: str
-    rewritten_query: Annotated[str, "replace"]   # [新增] LLM 改写后的学术化查询
-    multi_queries: Annotated[list, "replace"]   # [新增] 多角度检索 query 列表
+    rewritten_query: Annotated[str, "replace"]   # LLM 改写后的学术化查询
+    multi_queries: Annotated[list, "replace"]   # 多角度检索 query 列表
     book_id: str | None
     context: Annotated[str, "replace"]
     answer: Annotated[str, "replace"]
     sources: Annotated[list, "append"]
     trace: Annotated[list, "append"]
     loop_count: Annotated[int, "replace"]
+    merged: Annotated[list, "replace"]           # RRF 合并后的子块列表（给 rerank_node 用）
 
 
 # ============================
@@ -366,6 +367,7 @@ def answer_question(question: str, book_id: str | None = None) -> dict:
             "sources": [],
             "trace": [],
             "loop_count": 0,
+            "merged": [],
         })
 
         total_duration_ms = int((time.time() - start_total) * 1000)
